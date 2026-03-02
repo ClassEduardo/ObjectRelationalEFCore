@@ -1,0 +1,118 @@
+# Many-to-Many Relationship Handling with EF Core
+
+## Overview
+
+This project demonstrates how to model and manipulate a **many-to-many (N-N) relationship** using Entity Framework Core.
+
+The focus is not only on mapping, but also on:
+
+- Proper domain modeling
+- Aggregate consistency
+- Query shaping
+- Avoiding object cycles
+- Clean separation between Domain, Application, and Infrastructure
+
+The example scenario uses:
+
+- `Student`
+- `Course`
+- `Enrollment` (join entity)
+
+---
+
+## Objective
+
+Show how to correctly:
+
+- Configure a many-to-many relationship using an explicit join entity
+- Control navigation properties
+- Avoid circular references during serialization
+- Query related data efficiently
+- Keep the domain model consistent with DDD principles
+
+---
+
+## Why Use an Explicit Join Entity?
+
+Instead of using EF Core's implicit many-to-many, this project uses an explicit join entity:
+
+```
+Student
+└──Enrollments
+└──CourseId
+```
+
+This approach allows:
+
+- Adding extra fields (e.g., `EnrolledAt`)
+- Better aggregate control
+- Clear ownership
+- More predictable SQL
+- Better performance tuning
+
+---
+
+## Domain Model Structure
+
+### Student (Aggregate Root)
+
+- Owns the collection of `Enrollments`
+- Controls invariants (e.g., max students)
+
+### Enrollment (Join Entity)
+
+- Contains:
+    - `StudentId`
+    - `CourseId`
+    - Additional metadata (if needed)
+- Does NOT need a navigation back to `Student` (to avoid cycles)
+
+### Course
+
+- Independent entity
+- Does not need to directly control enrollments
+
+---
+
+## EF Core Configuration
+
+Mapping is done using Fluent API:
+
+- Composite key on `Enrollment`
+- Proper foreign key configuration
+- Controlled navigation properties
+
+Example configuration:
+
+```
+builder.HasKey(e=>new {e.StudentId,e.CourseId });
+
+builder.HasOne<Student>()
+       .WithMany(s=>s.Enrollments)
+       .HasForeignKey(e=>e.StudentId);
+```
+
+---
+
+## Query Strategy
+
+The project demonstrates:
+
+- Using projection instead of `Include`
+- Avoiding lazy loading
+- Preventing object cycles
+- Returning DTOs instead of EF entities
+
+Example pattern:
+
+```
+_dbContext.Students
+    .Where(s=>s.Id==id)
+    .Select(s=>newStudentDto { ... })
+```
+
+This ensures:
+
+- No circular reference
+- Optimized SQL
+- Clean API contracts
